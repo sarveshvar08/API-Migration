@@ -9,16 +9,16 @@
     "old_api": "DataFrame.append",
     "new_api": "pandas.concat",
     "change_type": "complex",
-    "description": "",
-    "example_before": "",
-    "example_after": ""
+    "description": "DataFrame.append was removed; use pandas.concat with a list of DataFrames.",
+    "example_before": "df.append(row, ignore_index=True)",
+    "example_after": "pd.concat([df, pd.DataFrame([row])], ignore_index=True)"
    },
    {
     "id": "R2",
     "old_api": "DataFrame.iteritems",
     "new_api": "DataFrame.items",
     "change_type": "rename",
-    "description": "",
+    "description": "DataFrame.iteritems was removed in favor of DataFrame.items.",
     "example_before": "",
     "example_after": ""
    },
@@ -27,27 +27,27 @@
     "old_api": "Index.is_monotonic",
     "new_api": "Index.is_monotonic_increasing",
     "change_type": "rename",
-    "description": "",
-    "example_before": "",
-    "example_after": ""
+    "description": "Index.is_monotonic property was removed; use Index.is_monotonic_increasing.",
+    "example_before": "idx.is_monotonic",
+    "example_after": "idx.is_monotonic_increasing"
    },
    {
     "id": "R4",
     "old_api": "pandas.Int64Index",
     "new_api": "pandas.Index",
     "change_type": "complex",
-    "description": "",
-    "example_before": "",
-    "example_after": ""
+    "description": "pandas.Int64Index was removed; create a pandas.Index with dtype='int64'.",
+    "example_before": "pd.Int64Index(values, name=n)",
+    "example_after": "pd.Index(values, dtype=\"int64\", name=n)"
    },
    {
     "id": "R5",
     "old_api": "DataFrame.mad",
     "new_api": "(df - df.mean()).abs().mean()",
     "change_type": "complex",
-    "description": "",
-    "example_before": "",
-    "example_after": ""
+    "description": "DataFrame.mad was removed; compute mean absolute deviation manually.",
+    "example_before": "df.mad()",
+    "example_after": "(df - df.mean()).abs().mean()"
    }
   ],
   "call_sites": [
@@ -162,9 +162,9 @@
      "snippet": "pd.Int64Index(ids, name=\"order_id\")",
      "rule_id": "R4"
     },
-    "new_code": "pd.Index(ids, dtype='int64', name='order_id')",
+    "new_code": "pd.Index(ids, dtype=\"int64\", name=\"order_id\")",
     "method": "llm",
-    "explanation": "LLM replacement",
+    "explanation": "Replaced removed Int64Index with Index dtype int64",
     "status": "applied",
     "new_lineno": 26,
     "new_end_lineno": 26,
@@ -198,7 +198,9 @@
    "failures": [],
    "output": "",
    "label": "baseline",
-   "junit_path": "outputs\\junit\\01_baseline.xml"
+   "junit_path": "outputs\\junit\\01_baseline.xml",
+   "timed_out": false,
+   "no_tests": false
   },
   "latest_result": {
    "passed": true,
@@ -209,7 +211,9 @@
    "failures": [],
    "output": "",
    "label": "after_patch",
-   "junit_path": "outputs\\junit\\03_after_patch.xml"
+   "junit_path": "outputs\\junit\\03_after_patch.xml",
+   "timed_out": false,
+   "no_tests": false
   },
   "test_history": [
    {
@@ -221,7 +225,9 @@
     "failures": [],
     "output": "",
     "label": "baseline",
-    "junit_path": "outputs\\junit\\01_baseline.xml"
+    "junit_path": "outputs\\junit\\01_baseline.xml",
+    "timed_out": false,
+    "no_tests": false
    },
    {
     "passed": false,
@@ -270,7 +276,9 @@
     ],
     "output": "",
     "label": "before_patch",
-    "junit_path": "outputs\\junit\\02_before_patch.xml"
+    "junit_path": "outputs\\junit\\02_before_patch.xml",
+    "timed_out": false,
+    "no_tests": false
    },
    {
     "passed": true,
@@ -281,22 +289,32 @@
     "failures": [],
     "output": "",
     "label": "after_patch",
-    "junit_path": "outputs\\junit\\03_after_patch.xml"
+    "junit_path": "outputs\\junit\\03_after_patch.xml",
+    "timed_out": false,
+    "no_tests": false
    }
   ],
   "fix_attempts": [],
   "rolled_back_files": [],
   "manual_fix_needed": [],
   "manual_reasons": {},
-  "rules_source": "hand-written file pandas_rules_manual.json (no LLM)",
+  "rules_source": "LLM analysis of the changelog",
   "skipped_files": [],
   "retry_rounds": 0,
-  "llm_calls": 4,
-  "duration_seconds": 17.905999999959022
+  "llm_calls": 0,
+  "used_cache": true,
+  "llm_cache_hits": 5,
+  "duration_seconds": 5.5310000000172295
  },
  "log": [
   {
-   "time": "2026-12-01T10:20:30+05:30",
+   "time": "2026-12-01T10:45:29+05:30",
+   "agent": "Orchestrator",
+   "action": "LLM cache",
+   "result": "using cached LLM responses from outputs/.cache"
+  },
+  {
+   "time": "2026-12-01T10:45:30+05:30",
    "agent": "Test Runner",
    "action": "baseline",
    "result": {
@@ -305,7 +323,7 @@
    }
   },
   {
-   "time": "2026-12-01T10:20:36+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Test Runner",
    "action": "before_patch",
    "result": {
@@ -314,7 +332,7 @@
    }
   },
   {
-   "time": "2026-12-01T10:20:36+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Test Runner",
    "action": "failure",
    "result": {
@@ -324,7 +342,7 @@
    }
   },
   {
-   "time": "2026-12-01T10:20:36+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Test Runner",
    "action": "failure",
    "result": {
@@ -334,7 +352,7 @@
    }
   },
   {
-   "time": "2026-12-01T10:20:36+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Test Runner",
    "action": "failure",
    "result": {
@@ -344,7 +362,7 @@
    }
   },
   {
-   "time": "2026-12-01T10:20:36+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Test Runner",
    "action": "failure",
    "result": {
@@ -354,7 +372,7 @@
    }
   },
   {
-   "time": "2026-12-01T10:20:36+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Test Runner",
    "action": "failure",
    "result": {
@@ -364,7 +382,7 @@
    }
   },
   {
-   "time": "2026-12-01T10:20:36+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Test Runner",
    "action": "failure",
    "result": {
@@ -374,73 +392,67 @@
    }
   },
   {
-   "time": "2026-12-01T10:20:36+05:30",
-   "agent": "Changelog Analyst",
-   "action": "skipped",
-   "result": "hand-written rules loaded, no LLM call"
-  },
-  {
-   "time": "2026-12-01T10:20:36+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Changelog Analyst",
    "action": "rule",
    "result": "R1 complex: DataFrame.append -> pandas.concat"
   },
   {
-   "time": "2026-12-01T10:20:36+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Changelog Analyst",
    "action": "rule",
    "result": "R2 rename: DataFrame.iteritems -> DataFrame.items"
   },
   {
-   "time": "2026-12-01T10:20:36+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Changelog Analyst",
    "action": "rule",
    "result": "R3 rename: Index.is_monotonic -> Index.is_monotonic_increasing"
   },
   {
-   "time": "2026-12-01T10:20:36+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Changelog Analyst",
    "action": "rule",
    "result": "R4 complex: pandas.Int64Index -> pandas.Index"
   },
   {
-   "time": "2026-12-01T10:20:36+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Changelog Analyst",
    "action": "rule",
    "result": "R5 complex: DataFrame.mad -> (df - df.mean()).abs().mean()"
   },
   {
-   "time": "2026-12-01T10:20:36+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Repo Scanner",
    "action": "call site",
    "result": "R2 sales_report/metrics.py:11 numeric.iteritems"
   },
   {
-   "time": "2026-12-01T10:20:36+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Repo Scanner",
    "action": "call site",
    "result": "R5 sales_report/metrics.py:20 values.mad()"
   },
   {
-   "time": "2026-12-01T10:20:36+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Repo Scanner",
    "action": "call site",
    "result": "R1 sales_report/orders.py:17 orders.append(order, ignore_index=True)"
   },
   {
-   "time": "2026-12-01T10:20:36+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Repo Scanner",
    "action": "call site",
    "result": "R4 sales_report/orders.py:26 pd.Int64Index(ids, name=\"order_id\")"
   },
   {
-   "time": "2026-12-01T10:20:36+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Repo Scanner",
    "action": "call site",
    "result": "R3 sales_report/report.py:17 dates.is_monotonic"
   },
   {
-   "time": "2026-12-01T10:20:40+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Patcher",
    "action": "applied",
    "result": {
@@ -451,7 +463,7 @@
    }
   },
   {
-   "time": "2026-12-01T10:20:40+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Patcher",
    "action": "applied",
    "result": {
@@ -462,7 +474,7 @@
    }
   },
   {
-   "time": "2026-12-01T10:20:40+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Patcher",
    "action": "applied",
    "result": {
@@ -473,18 +485,18 @@
    }
   },
   {
-   "time": "2026-12-01T10:20:40+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Patcher",
    "action": "applied",
    "result": {
     "site": "sales_report/orders.py:26",
     "method": "llm",
-    "new_code": "pd.Index(ids, dtype='int64', name='order_id')",
-    "note": "LLM replacement"
+    "new_code": "pd.Index(ids, dtype=\"int64\", name=\"order_id\")",
+    "note": "Replaced removed Int64Index with Index dtype int64"
    }
   },
   {
-   "time": "2026-12-01T10:20:40+05:30",
+   "time": "2026-12-01T10:45:33+05:30",
    "agent": "Patcher",
    "action": "applied",
    "result": {
@@ -495,7 +507,7 @@
    }
   },
   {
-   "time": "2026-12-01T10:20:43+05:30",
+   "time": "2026-12-01T10:45:34+05:30",
    "agent": "Test Runner",
    "action": "after_patch",
    "result": {
@@ -504,13 +516,13 @@
    }
   },
   {
-   "time": "2026-12-01T10:20:44+05:30",
+   "time": "2026-12-01T10:45:34+05:30",
    "agent": "Reporter",
    "action": "written",
    "result": "report.md, report.html, migration.diff"
   },
   {
-   "time": "2026-12-01T10:20:44+05:30",
+   "time": "2026-12-01T10:45:34+05:30",
    "agent": "Orchestrator",
    "action": "done",
    "result": {
@@ -521,8 +533,8 @@
    }
   }
  ],
- "diff": "--- a/sales_report/metrics.py\n+++ b/sales_report/metrics.py\n@@ -8,7 +8,7 @@\n     numeric = orders.select_dtypes(\"number\")\n     totals = {}\n     # Walk the table one column at a time.\n-    for name, column in numeric.iteritems():\n+    for name, column in numeric.items():\n         totals[name] = float(column.sum())\n     return totals\n \n@@ -17,5 +17,5 @@\n     \"\"\"Mean absolute deviation of units and unit price.\"\"\"\n     values = orders[[\"units\", \"unit_price\"]]\n     # A low value means orders are very similar to each other.\n-    spread = values.mad()\n+    spread = (values - values.mean()).abs().mean()\n     return pd.Series(spread, name=\"spread\")\n--- a/sales_report/orders.py\n+++ b/sales_report/orders.py\n@@ -14,7 +14,7 @@\n def add_order(orders, order):\n     \"\"\"Return a new table with one extra order at the bottom.\"\"\"\n     # The original table is left untouched.\n-    return orders.append(order, ignore_index=True)\n+    return pd.concat([orders, pd.DataFrame([order])], ignore_index=True)\n \n \n def order_id_index(orders):\n@@ -23,4 +23,4 @@\n     for value in orders[\"order_id\"]:\n         ids.append(int(value))  # plain list append, not a pandas call\n     # Order ids must always be 64-bit integers.\n-    return pd.Int64Index(ids, name=\"order_id\")\n+    return pd.Index(ids, dtype='int64', name='order_id')\n--- a/sales_report/report.py\n+++ b/sales_report/report.py\n@@ -14,7 +14,7 @@\n     \"\"\"True when the orders are listed from oldest to newest.\"\"\"\n     dates = pd.Index(pd.to_datetime(orders[\"date\"]))\n     # Equal dates are allowed; going backwards is not.\n-    return bool(dates.is_monotonic)\n+    return bool(dates.is_monotonic_increasing)\n \n \n def daily_revenue(orders):\n",
- "report_md": "# API migration report\n\n## Summary (written by LLM)\n\nThe codebase was updated to replace old pandas calls with their modern equivalents.  \nAll tests continued to pass after the changes, and no files required manual edits.  \nThe next step is to review the changes and deploy the updated version.  \n\n## Tests\n\n| Run | Passed | Failed |\n|---|---|---|\n| Old environment (baseline) | 10 | 0 |\n| New environment, before migration | 4 | 6 |\n| New environment, after migration | 10 | 0 |\n\n## Run figures\n\n| Measure | Value |\n|---|---|\n| Rules from | hand-written file pandas_rules_manual.json (no LLM) |\n| Rules found | 5 (2 rename, 3 complex) |\n| Call sites found | 5 |\n| Retry rounds | 0 |\n| Fix attempts | 0 |\n| LLM API requests (including retries and failed requests) | 4 |\n| Total run time (seconds) | 17.9 |\n\n## Rules\n\n| Id | Type | Old API | New API | Call sites |\n|---|---|---|---|---|\n| R1 | complex | DataFrame.append | pandas.concat | 1 |\n| R2 | rename | DataFrame.iteritems | DataFrame.items | 1 |\n| R3 | rename | Index.is_monotonic | Index.is_monotonic_increasing | 1 |\n| R4 | complex | pandas.Int64Index | pandas.Index | 1 |\n| R5 | complex | DataFrame.mad | (df - df.mean()).abs().mean() | 1 |\n\n## Call sites patched by\n\n| Patched by | Call sites |\n|---|---|\n| Plain code | 2 |\n| LLM (Patcher) | 3 |\n| Fixer | 0 |\n| Not patched | 0 |\n\n## Call sites\n\n| Location | Rule | Old code | Proposed code | Method | Status |\n|---|---|---|---|---|---|\n| sales_report/metrics.py:11 | R2 | numeric.iteritems | items | plain code | applied |\n| sales_report/metrics.py:20 | R5 | values.mad() | (values - values.mean()).abs().mean() | LLM | applied |\n| sales_report/orders.py:17 | R1 | orders.append(order, ignore_index=True) | pd.concat([orders, pd.DataFrame([order])], ignore_index=True) | LLM | applied |\n| sales_report/orders.py:26 | R4 | pd.Int64Index(ids, name=\"order_id\") | pd.Index(ids, dtype='int64', name='order_id') | LLM | applied |\n| sales_report/report.py:17 | R3 | dates.is_monotonic | is_monotonic_increasing | plain code | applied |\n\n## Manual fix needed\n\nNone.\n\n## Fix attempts\n\nNone.\n\n## Remaining failing tests\n\nNone.\n\n## Known limits\n\n- Dynamic access such as getattr(df, name) or eval is not detected.\n- There is no type inference: method rules are matched by name, so another object with the same method name can be flagged, and files that do not import the library are not checked for method calls.\n- Only Python (.py) files are scanned; notebooks and other files are not.\n- A change counts as verified only as far as the tests cover it.\n- The Fixer edits only the lines near a call site, so a fix needing changes elsewhere (for example a new import) is left for a person.\n- A Fixer edit is counted against the call site its failing test was traced to.\n- LLM-written code is executed by the tests; use trusted repositories only.\n",
+ "diff": "--- a/sales_report/metrics.py\n+++ b/sales_report/metrics.py\n@@ -8,7 +8,7 @@\n     numeric = orders.select_dtypes(\"number\")\n     totals = {}\n     # Walk the table one column at a time.\n-    for name, column in numeric.iteritems():\n+    for name, column in numeric.items():\n         totals[name] = float(column.sum())\n     return totals\n \n@@ -17,5 +17,5 @@\n     \"\"\"Mean absolute deviation of units and unit price.\"\"\"\n     values = orders[[\"units\", \"unit_price\"]]\n     # A low value means orders are very similar to each other.\n-    spread = values.mad()\n+    spread = (values - values.mean()).abs().mean()\n     return pd.Series(spread, name=\"spread\")\n--- a/sales_report/orders.py\n+++ b/sales_report/orders.py\n@@ -14,7 +14,7 @@\n def add_order(orders, order):\n     \"\"\"Return a new table with one extra order at the bottom.\"\"\"\n     # The original table is left untouched.\n-    return orders.append(order, ignore_index=True)\n+    return pd.concat([orders, pd.DataFrame([order])], ignore_index=True)\n \n \n def order_id_index(orders):\n@@ -23,4 +23,4 @@\n     for value in orders[\"order_id\"]:\n         ids.append(int(value))  # plain list append, not a pandas call\n     # Order ids must always be 64-bit integers.\n-    return pd.Int64Index(ids, name=\"order_id\")\n+    return pd.Index(ids, dtype=\"int64\", name=\"order_id\")\n--- a/sales_report/report.py\n+++ b/sales_report/report.py\n@@ -14,7 +14,7 @@\n     \"\"\"True when the orders are listed from oldest to newest.\"\"\"\n     dates = pd.Index(pd.to_datetime(orders[\"date\"]))\n     # Equal dates are allowed; going backwards is not.\n-    return bool(dates.is_monotonic)\n+    return bool(dates.is_monotonic_increasing)\n \n \n def daily_revenue(orders):\n",
+ "report_md": "# API migration report\n\n## Summary (written by LLM)\n\nThe codebase was updated to replace old pandas calls with their modern equivalents.  \nThe migration ran smoothly and all tests passed.  \nNow you can continue with normal development and deployment.  \n\n## Tests\n\n| Run | Passed | Failed |\n|---|---|---|\n| Old environment (baseline) | 10 | 0 |\n| New environment, before migration | 4 | 6 |\n| New environment, after migration | 10 | 0 |\n\n## Run figures\n\n| Measure | Value |\n|---|---|\n| Rules from | LLM analysis of the changelog |\n| Rules found | 5 (2 rename, 3 complex) |\n| Call sites found | 5 |\n| Retry rounds | 0 |\n| Fix attempts | 0 |\n| LLM API requests (including retries and failed requests) | 0 |\n| LLM answers from cache (outputs/.cache) | 5 |\n| Total run time (seconds) | 5.5 |\n\n## Rules\n\n| Id | Type | Old API | New API | Call sites |\n|---|---|---|---|---|\n| R1 | complex | DataFrame.append | pandas.concat | 1 |\n| R2 | rename | DataFrame.iteritems | DataFrame.items | 1 |\n| R3 | rename | Index.is_monotonic | Index.is_monotonic_increasing | 1 |\n| R4 | complex | pandas.Int64Index | pandas.Index | 1 |\n| R5 | complex | DataFrame.mad | (df - df.mean()).abs().mean() | 1 |\n\n## Call sites patched by\n\n| Patched by | Call sites |\n|---|---|\n| Plain code | 2 |\n| LLM (Patcher) | 3 |\n| Fixer | 0 |\n| Not patched | 0 |\n\n## Call sites\n\n| Location | Rule | Old code | Proposed code | Method | Status |\n|---|---|---|---|---|---|\n| sales_report/metrics.py:11 | R2 | numeric.iteritems | items | plain code | applied |\n| sales_report/metrics.py:20 | R5 | values.mad() | (values - values.mean()).abs().mean() | LLM | applied |\n| sales_report/orders.py:17 | R1 | orders.append(order, ignore_index=True) | pd.concat([orders, pd.DataFrame([order])], ignore_index=True) | LLM | applied |\n| sales_report/orders.py:26 | R4 | pd.Int64Index(ids, name=\"order_id\") | pd.Index(ids, dtype=\"int64\", name=\"order_id\") | LLM | applied |\n| sales_report/report.py:17 | R3 | dates.is_monotonic | is_monotonic_increasing | plain code | applied |\n\n## Manual fix needed\n\nNone.\n\n## Fix attempts\n\nNone.\n\n## Remaining failing tests\n\nNone.\n\n## Known limits\n\n- Dynamic access such as getattr(df, name) or eval is not detected.\n- There is no type inference: method rules are matched by name, so another object with the same method name can be flagged, and files that do not import the library are not checked for method calls.\n- Only Python (.py) files are scanned; notebooks and other files are not.\n- A change counts as verified only as far as the tests cover it.\n- The Fixer edits only the lines near a call site, so a fix needing changes elsewhere (for example a new import) is left for a person.\n- A Fixer edit is counted against the call site its failing test was traced to.\n- LLM-written code is executed by the tests; use trusted repositories only.\n",
  "junit_before": {
   "tests.test_metrics::test_column_summary": "failed",
   "tests.test_metrics::test_revenue_spread": "failed",
@@ -548,5 +560,5 @@
   "tests.test_report::test_daily_revenue": "passed"
  },
  "old_pandas": "1.5.3",
- "recorded": "2026-12-01 10:20"
+ "recorded": "2026-12-01 10:45"
 }
