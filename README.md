@@ -99,6 +99,22 @@ Two switches make the demo safe: **Offline rules** (hand-written rules) and
 **Use cached LLM responses** (a banner says so whenever it is on). If a run
 fails, the last good results stay on screen.
 
+### Snowflake viewer
+
+A read-only viewer of the last completed run is deployed as a Streamlit in
+Snowflake app (`MIGRATION_DEMO.PUBLIC.API_MIGRATION_AGENT_V2`). It shows the
+same metrics and tabs as the local UI. The full agent cannot run inside
+Snowflake (it needs two local Python environments, pytest and outside LLM
+APIs), so the viewer shows a recorded run:
+
+```powershell
+.venv\Scripts\python snowflake\build_viewer.py   # bundle outputs/ into snowflake/streamlit_app.py
+```
+
+`streamlit_app.py` is one line of Python with the code and run data
+compressed inside, so it can be pasted into the Snowsight editor. It needs
+only streamlit: no files, packages or API keys.
+
 ### Unit tests
 
 ```powershell
@@ -121,7 +137,7 @@ Last run: 1 December 2026, `python run.py` with the live LLM, from a clean state
 | Tests on pandas 2.2.3, after | **10 passed, 0 failed** |
 | Fixer retry rounds | 0 (every patch passed first time) |
 | LLM requests | 5 |
-| Run time | 8.6 s |
+| Run time | 10.0 s |
 
 | Rule | Old API | New API | Type |
 |---|---|---|---|
@@ -177,7 +193,7 @@ repositories and changelogs you trust.
   those changes in our own words, and `demo_repo/` itself (a small sales-report
   package and its tests) was written for this hackathon with AI assistance.
   No external datasets.
-- **Tools:** uv, Git
+- **Tools:** uv, Git, Snowflake (Streamlit in Snowflake, for the viewer)
 
 ## Known limits and next steps
 
@@ -207,6 +223,7 @@ core/state.py  pydantic models shared by all agents
 demo_repo/     sales_report package, its tests and CHANGELOG_pandas2.md
 examples/      hand-written rules for the offline mode
 scripts/       reset.py
+snowflake/     read-only viewer for Streamlit in Snowflake
 tests/         unit tests for the agent
 ui/app.py      Streamlit UI
 run.py         command-line entry point

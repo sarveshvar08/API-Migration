@@ -23,6 +23,8 @@ Team: Abhinav R (Team Leader), Sharan Karthick V, Sarveshvar S
 | 1 Dec, 10:45 | 6. Demo safety | Claude Code (Opus 5.5): LLM backoff and Gemini → Groq fallback, `--use-cache` and UI checkbox, `scripts/reset.py`, clear error stops, 25 unit tests | 25/25 unit tests pass. Each error case (no tests, baseline failing, syntax-error patch, timeout, missing key) run through `run.py`. 3 clean LLM runs: all 4/10 → 10/10, 5/5 patched, 0 retries. Offline cache rerun with no API key: 10/10, 0 requests. **Fixed:** the Analyst invented `DataFrame.mean_absolute_deviation` for the `mad` rule in every run; the prompt now keeps the changelog's expression. |
 | 1 Dec, 11:00 | 7. Submission | Claude Code (Opus 5.5): README, this log, presentation deck (14 slides) | Every number in the README and deck comes from real runs (`outputs/migration_state.json`, run logs). Checked `.env` and virtual environments are not in git before pushing. |
 
+| 1 Dec, 10:55 | Snowflake viewer | Claude Code: read-only viewer (`snowflake/`) that bundles a finished run into one pasteable Streamlit file. Claude in Chrome: deployed it to Snowsight as `MIGRATION_DEMO.PUBLIC.API_MIGRATION_AGENT_V2` | Viewer tested locally with Streamlit's AppTest (no errors). Before pasting, the bundled data was searched for local paths and API-key patterns: none found. The team signed in to Snowflake themselves and approved the app name, location, compute pool and warehouse; nothing new was created. On the deployed app: 4/10 → 10/10, 5 rules, 5/5 call sites, all 5 tabs load, no errors. |
+
 ## Notes
 
 - The team is responsible for all AI-written code; each phase was run and
