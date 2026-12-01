@@ -17,6 +17,8 @@ TIMEOUT_SECONDS = 60
 
 T = TypeVar("T", bound=BaseModel)
 
+request_count = 0  # API requests sent by this process, including failed ones
+
 
 class LLMError(RuntimeError):
     """Raised when no provider returns a valid answer."""
@@ -71,6 +73,7 @@ def call_llm(prompt: str, schema: type[T]) -> T:
         f"{json.dumps(schema.model_json_schema())}"
     )
     errors: list[str] = []
+    global request_count
 
     for name, key_name, call in PROVIDERS:
         api_key = os.getenv(key_name)
@@ -80,6 +83,7 @@ def call_llm(prompt: str, schema: type[T]) -> T:
 
         attempt_prompt = full_prompt
         for attempt in (1, 2):
+            request_count += 1
             try:
                 text = call(attempt_prompt, api_key)
             except Exception as exc:  # network, quota, auth, bad model id

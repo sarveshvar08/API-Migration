@@ -2,7 +2,48 @@
 
 Hackathon theme: AI for Creators. Problem Statement 3: API Migration Agent.
 
-**Status:** Phase 1 (foundation). The agents are not built yet.
+**Status:** Phase 5. The Changelog Analyst, Repo Scanner, Patcher, Test Runner,
+Fixer, Reporter and Orchestrator are built, and the Streamlit UI (`ui/app.py`)
+runs them live. Each run writes `outputs/report.md`, `outputs/report.html` and
+`outputs/migration.diff`.
+
+The loop is patch, test, fix, test: at most 3 attempts per file, an early stop on
+a repeated fix, and per-file rollback. Every step is logged to
+`outputs/run_log.jsonl`. LLM-written code is executed by the tests, so run the
+agent only on repositories and changelogs you trust.
+
+## Run
+
+```powershell
+python run.py                                              # needs a key in .env
+python run.py --rules examples/pandas_rules_manual.json    # hand-written rules, no LLM
+```
+
+Results are written to `outputs/`. The original repo is never modified.
+
+**Scanner limit:** there is no type inference, so method rules are matched by
+name in files that import the library.
+
+## UI
+
+```powershell
+.venv\Scripts\streamlit run ui/app.py
+```
+
+Opens at http://localhost:8501. **Run migration** starts `run.py` in a
+subprocess with the `.venv` Python (each run patches a fresh copy of
+`demo_repo`). The page shows:
+
+- metric cards: tests before → after, rules (rename / complex), call sites
+  patched (code / LLM / Fixer), run time, LLM requests
+- the agent pipeline, live, read from `outputs/run_log.jsonl` once a second
+- tabs: Rules, Call sites, Diff, Tests (per-test before/after from `outputs/junit/`), Report
+
+The UI changes no agent logic; it only starts `run.py` and reads `outputs/`.
+After each completed run it keeps a copy in `outputs/_last_good/`, so if a run
+fails (for example the LLM is down) the last good results stay on screen. The
+**Offline rules** switch runs with `examples/pandas_rules_manual.json` instead
+of asking the LLM to read the changelog.
 
 ## Problem
 
@@ -15,7 +56,7 @@ easy to miss.
 A multi-agent system that reads a changelog, finds affected code, patches it and
 uses the test suite as the verification gate.
 
-| Component | Job (planned) |
+| Component | Job |
 |---|---|
 | Orchestrator | Runs the agents in order and manages the retry loop |
 | Changelog Analyst | Turns changelog text into structured rules |

@@ -40,7 +40,21 @@ class Patch(BaseModel):
     new_code: str
     method: Literal["deterministic", "llm"]
     explanation: str = ""
-    applied: bool = False
+    status: Literal["pending", "applied", "failed", "rolled_back"] = "pending"
+    # Where the call site sits in the patched file (edits can move lines).
+    new_lineno: int = 0
+    new_end_lineno: int = 0
+    fixed_by_fixer: bool = False
+
+
+class TestFailure(BaseModel):
+    """One failing test."""
+
+    __test__ = False
+
+    name: str
+    traceback: str = ""
+    category: Literal["migration", "pre_existing", "environment"] = "migration"
 
 
 class TestResult(BaseModel):
@@ -53,7 +67,10 @@ class TestResult(BaseModel):
     num_passed: int = 0
     num_failed: int = 0
     failed_tests: list[str] = Field(default_factory=list)
+    failures: list[TestFailure] = Field(default_factory=list)
     output: str = ""
+    label: str = ""
+    junit_path: str = ""
 
 
 class FixAttempt(BaseModel):
@@ -62,7 +79,9 @@ class FixAttempt(BaseModel):
     file: str
     attempt: int = Field(ge=1, le=3)
     error: str
+    test_name: str = ""
     patches: list[Patch] = Field(default_factory=list)
+    outcome: str = ""
     result: TestResult | None = None
     rolled_back: bool = False
 
@@ -72,11 +91,19 @@ class MigrationState(BaseModel):
 
     repo_path: str
     changelog_path: str
-    max_retries: int = 3
+    max_retries: int = Field(default=3, ge=1, le=3)
     rules: list[Rule] = Field(default_factory=list)
     call_sites: list[CallSite] = Field(default_factory=list)
     patches: list[Patch] = Field(default_factory=list)
     baseline_result: TestResult | None = None
     latest_result: TestResult | None = None
+    test_history: list[TestResult] = Field(default_factory=list)
     fix_attempts: list[FixAttempt] = Field(default_factory=list)
     rolled_back_files: list[str] = Field(default_factory=list)
+    manual_fix_needed: list[str] = Field(default_factory=list)
+    manual_reasons: dict[str, str] = Field(default_factory=dict)
+    rules_source: str = ""
+    skipped_files: list[str] = Field(default_factory=list)
+    retry_rounds: int = 0
+    llm_calls: int = 0
+    duration_seconds: float = 0.0
