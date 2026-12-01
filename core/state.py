@@ -71,6 +71,8 @@ class TestResult(BaseModel):
     output: str = ""
     label: str = ""
     junit_path: str = ""
+    timed_out: bool = False
+    no_tests: bool = False  # pytest exit code 5: nothing was collected
 
 
 class FixAttempt(BaseModel):
@@ -106,4 +108,6 @@ class MigrationState(BaseModel):
     skipped_files: list[str] = Field(default_factory=list)
     retry_rounds: int = 0
     llm_calls: int = 0
+    used_cache: bool = False  # LLM answers were read from / saved to outputs/.cache
+    llm_cache_hits: int = 0
     duration_seconds: float = 0.0

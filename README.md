@@ -4,10 +4,12 @@ Hackathon theme: AI for Creators. Problem Statement 3: API Migration Agent.
 
 **Team:** Abhinav R (Team Leader), Sharan Karthick V, Sarveshvar S
 
-**Status:** Phase 5. The Changelog Analyst, Repo Scanner, Patcher, Test Runner,
+**Status:** Phase 6. The Changelog Analyst, Repo Scanner, Patcher, Test Runner,
 Fixer, Reporter and Orchestrator are built, and the Streamlit UI (`ui/app.py`)
-runs them live. Each run writes `outputs/report.md`, `outputs/report.html` and
-`outputs/migration.diff`.
+runs them live. Phase 6 made it safe for a live demo: LLM retry with backoff
+and Gemini → Groq fallback, an LLM answer cache, a reset script, clear error
+messages and unit tests. Each run writes `outputs/report.md`,
+`outputs/report.html` and `outputs/migration.diff`.
 
 The loop is patch, test, fix, test: at most 3 attempts per file, an early stop on
 a repeated fix, and per-file rollback. Every step is logged to
@@ -19,9 +21,32 @@ agent only on repositories and changelogs you trust.
 ```powershell
 python run.py                                              # needs a key in .env
 python run.py --rules examples/pandas_rules_manual.json    # hand-written rules, no LLM
+python run.py --use-cache                                  # reuse saved LLM answers (offline rerun)
+python scripts/reset.py                                    # clean state for a fresh demo
 ```
 
 Results are written to `outputs/`. The original repo is never modified.
+
+## Demo safety (Phase 6)
+
+- **LLM retries:** rate limits and overloads (429, 503) are retried with backoff
+  (1 s, then 3 s). If Gemini still fails, the call falls back to Groq, and Gemini
+  is skipped for the rest of that run.
+- **Answer cache:** `--use-cache` (or the **Use cached LLM responses** box in
+  the UI) saves each valid LLM answer in `outputs/.cache`, keyed by a SHA-256
+  hash of the prompt. A rerun with the cache filled needs no network and no
+  API key. The terminal, the report and the UI all say when the cache is on.
+- **Reset:** `python scripts/reset.py` deletes everything the agent generated
+  and checks that `demo_repo` still matches git. It keeps the cache unless you
+  add `--clear-cache`. It never touches `.env` or the virtual environments.
+- **Clear stops:** no tests found, tests failing on the old version (baseline),
+  a patch with a syntax error (rejected, original code kept), a pytest timeout
+  (`--timeout SECONDS`) and a missing API key each end with a message that
+  says what to do.
+- **Unit tests:** `.venv\Scripts\python -m pytest` runs 25 tests for the
+  scanner (alias imports, decoys, exact spans), the patcher (comments survive,
+  exact span replacement, syntax errors rejected, CRLF kept) and the LLM
+  wrapper (backoff, fallback, cache), with no network needed.
 
 **Scanner limit:** there is no type inference, so method rules are matched by
 name in files that import the library.
@@ -89,7 +114,7 @@ Copy-Item .env.example .env   # then add your own keys
 
 ## AI tools used
 
-- Claude Code (Claude Sonnet 5.5): development assistance, logged in [AI_USAGE.md](AI_USAGE.md)
+- Claude Code (Claude Sonnet 5.5; Claude Opus 5.5 for Phase 6): development assistance, logged in [AI_USAGE.md](AI_USAGE.md)
 - Google Gemini API (`gemini-3.8-flash`): primary LLM at runtime
 - Groq API (`openai/gpt-oss-120b`): fallback LLM at runtime
 

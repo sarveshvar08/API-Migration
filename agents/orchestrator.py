@@ -64,6 +64,17 @@ class Migration:
                     failure.category = "pre_existing"
         self.state.test_history.append(result)
         self.log("Test Runner", label, {"passed": result.num_passed, "failed": result.num_failed})
+        if result.timed_out:
+            self.log("Orchestrator", "stop", f"tests timed out after {self.timeout}s ({label})")
+            raise PipelineError(
+                f"Test timeout: pytest did not finish within {self.timeout} s during '{label}'. "
+                "A patch may have caused an endless loop, or the suite is slow: "
+                "raise the limit with --timeout SECONDS.")
+        if result.no_tests:
+            self.log("Orchestrator", "stop", f"no tests found in {repo}")
+            raise PipelineError(
+                f"No tests found in {repo}. The agent uses the test suite to prove each patch, "
+                "so the repo needs pytest tests (test_*.py files, or testpaths in pytest.ini).")
         for failure in result.failures:
             error = next((line for line in failure.traceback.splitlines() if line.strip()), "")
             self.log("Test Runner", "failure",
@@ -72,10 +83,14 @@ class Migration:
 
     def _record_figures(self) -> None:
         self.state.llm_calls = llm.request_count - self.first_request
+        self.state.llm_cache_hits = llm.cache_hits - self.first_hit
         self.state.duration_seconds = time.monotonic() - self.started
 
     def run(self) -> None:
         self.started, self.first_request = time.monotonic(), llm.request_count
+        self.first_hit = llm.cache_hits
+        if self.state.used_cache:
+            self.log("Orchestrator", "LLM cache", "using cached LLM responses from outputs/.cache")
         try:
             self._run()
         finally:
@@ -87,10 +102,13 @@ class Migration:
         state = self.state
         state.baseline_result = self.test("baseline", self.old_python, self.repo, strict=False)
         if not state.baseline_result.passed:
+            failed = state.baseline_result.failed_tests
             self.log("Orchestrator", "stop", "baseline tests failed on the old environment")
             raise PipelineError(
-                "Baseline tests failed on the old environment, so results after migration "
-                "could not be trusted. Fix them first.\n" + state.baseline_result.output[-3000:])
+                f"Baseline failing: {len(failed)} test(s) already fail on the OLD library version "
+                f"({', '.join(failed[:5])}{', ...' if len(failed) > 5 else ''}). Results after the "
+                "migration could not be trusted, so nothing was patched. Fix these tests first.\n"
+                + state.baseline_result.output[-2000:])
         self.test("before_patch", self.new_python, self.repo)
 
         state.rules_source = (f"hand-written file {self.rules_file.name} (no LLM)"

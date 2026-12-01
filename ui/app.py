@@ -32,6 +32,7 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "outputs"
 SNAP = OUT / "_last_good"
+CACHE = OUT / ".cache"
 CONSOLE = OUT / "ui_console.log"
 BIN = "Scripts/python.exe" if sys.platform == "win32" else "bin/python"
 PYTHON = ROOT / ".venv" / BIN
@@ -45,7 +46,8 @@ st.set_page_config(page_title="API Migration Agent", page_icon="🔧", layout="w
 # =============================================================================
 @st.cache_resource
 def runner() -> dict:
-    return {"proc": None, "started": None, "code": None, "finished": None, "offline": False}
+    return {"proc": None, "started": None, "code": None, "finished": None, "offline": False,
+            "cache": False}
 
 
 def is_running() -> bool:
@@ -60,7 +62,7 @@ def is_running() -> bool:
     return False
 
 
-def start_run(offline_rules: bool) -> None:
+def start_run(offline_rules: bool, use_cache: bool = False) -> None:
     r = runner()
     if is_running():
         return
@@ -68,13 +70,15 @@ def start_run(offline_rules: bool) -> None:
     args = [str(PYTHON), str(ROOT / "run.py")]
     if offline_rules:
         args += ["--rules", str(MANUAL_RULES)]
+    if use_cache:
+        args += ["--use-cache"]
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
     console = CONSOLE.open("w", encoding="utf-8")
     flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     # run.py builds a fresh work copy of demo_repo on every run; demo_repo itself is never edited.
     r.update(proc=subprocess.Popen(args, cwd=ROOT, stdout=console, stderr=subprocess.STDOUT, env=env,
                                    creationflags=flags),
-             started=time.time(), code=None, finished=None, offline=offline_rules)
+             started=time.time(), code=None, finished=None, offline=offline_rules, cache=use_cache)
 
 
 # =============================================================================
@@ -113,7 +117,7 @@ def refresh_snapshot() -> None:
         return
     tmp = OUT / "_last_good_tmp"
     shutil.rmtree(tmp, ignore_errors=True)
-    shutil.copytree(OUT, tmp, ignore=shutil.ignore_patterns("work_repo", "_last_good*"))
+    shutil.copytree(OUT, tmp, ignore=shutil.ignore_patterns("work_repo", "_last_good*", ".cache"))
     shutil.rmtree(SNAP, ignore_errors=True)
     tmp.rename(SNAP)
 
@@ -423,10 +427,18 @@ with right_h:
     offline = st.toggle("Offline rules (no changelog LLM call)", value=False, disabled=running,
                         help=f"Uses {MANUAL_RULES.relative_to(ROOT).as_posix()} instead of asking the LLM "
                              "to read the changelog. Complex patches may still use the LLM.")
+    cached = len(list(CACHE.glob("*.json"))) if CACHE.is_dir() else 0
+    use_cache = st.checkbox("Use cached LLM responses", value=False, disabled=running,
+                            help=f"Reuses LLM answers saved in outputs/.cache ({cached} saved) and saves "
+                                 "new ones, so the demo can rerun without network.")
     if st.button("⏳ Running…" if running else "▶ Run migration", type="primary", width="stretch",
                  disabled=running, key="run_btn"):
-        start_run(offline)
+        start_run(offline, use_cache)
         st.rerun()
+
+if use_cache and not running:
+    st.warning(f"🗄️ **Using cached LLM responses** from `outputs/.cache` ({cached} saved). "
+               "Prompts seen before are answered from disk, not by Gemini or Groq.")
 
 
 @st.fragment(run_every=1.0 if running else None)
@@ -446,6 +458,8 @@ def live_area() -> None:
         elapsed = time.time() - rr["started"]
         st.info(f"⏳ Migration running… {elapsed:.0f} s · fresh copy of demo_repo · "
                 f"{'offline rules' if rr['offline'] else 'LLM reads the changelog'}")
+        if rr.get("cache"):
+            st.warning("🗄️ **Using cached LLM responses** (outputs/.cache) for this run.")
         render_metrics(metrics_from_log(entries, elapsed), live=True)
     else:
         finished = any(e.get("agent") == "Orchestrator" and e.get("action") == "done" for e in entries)
@@ -459,6 +473,9 @@ def live_area() -> None:
                      "so its console output is not available here). The results below are from the last "
                      "completed run.")
         if stt:
+            if stt.get("used_cache"):
+                st.warning(f"🗄️ **This run used cached LLM responses:** {stt.get('llm_cache_hits', 0)} "
+                           f"answers from outputs/.cache, {stt.get('llm_calls', 0)} live LLM requests.")
             render_metrics(metrics_from_state(stt), live=False)
 
     col_l, col_r = st.columns([2, 3], gap="large")

@@ -21,7 +21,9 @@ Field requirements:
 - id: short unique identifier.
 - old_api / new_api: dotted names without parentheses or arguments. Use
   "ClassName.member" for methods and properties, and "{library}.name" for
-  module-level classes and functions.
+  module-level classes and functions. If the changelog replaces the old API
+  with an expression rather than another named API, put that expression in
+  new_api exactly as the changelog writes it. Never invent an API name.
 - change_type:
   "rename" ONLY if replacing the old name with the new name is the whole fix:
   same owner, same arguments, same behaviour.

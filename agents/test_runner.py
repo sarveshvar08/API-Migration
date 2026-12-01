@@ -45,10 +45,10 @@ def run_tests(
         if strict:
             command += ["-W", "error::DeprecationWarning"]
 
-        def broken(code: int, output: str) -> TestResult:
+        def broken(code: int, output: str, **flags) -> TestResult:
             failure = TestFailure(name="<pytest>", traceback=output[-4000:], category="environment")
             return TestResult(passed=False, exit_code=code, num_failed=1, failed_tests=["<pytest>"],
-                              failures=[failure], output=output, label=label)
+                              failures=[failure], output=output, label=label, **flags)
 
         try:
             run = subprocess.run(
@@ -56,9 +56,11 @@ def run_tests(
                 timeout=timeout, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
             )
         except subprocess.TimeoutExpired:
-            return broken(-1, f"pytest timed out after {timeout}s")
+            return broken(-1, f"pytest timed out after {timeout}s", timed_out=True)
 
         output = run.stdout + run.stderr
+        if run.returncode == 5:  # pytest: no tests were collected
+            return broken(5, output or "pytest collected no tests", no_tests=True)
         num_passed, failures = 0, []
         if report.exists():
             for case in ET.parse(report).getroot().iter("testcase"):

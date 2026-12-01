@@ -134,6 +134,8 @@ def _sections(state: MigrationState) -> list[tuple[str, list[str], list[list]]]:
             ["Retry rounds", state.retry_rounds],
             ["Fix attempts", len(state.fix_attempts)],
             ["LLM API requests (including retries and failed requests)", state.llm_calls],
+            ["LLM answers from cache (outputs/.cache)",
+             state.llm_cache_hits if state.used_cache else "cache off"],
             ["Total run time (seconds)", f"{state.duration_seconds:.1f}"],
         ]),
         ("Rules", ["Id", "Type", "Old API", "New API", "Call sites"], [
@@ -236,6 +238,7 @@ def summary_table(state: MigrationState) -> str:
         ("Patched: code / LLM / Fixer", f"{counts['Plain code']} / {counts['LLM (Patcher)']} / {counts['Fixer']}"),
         ("Not patched", counts["Not patched"]),
         ("Retry rounds / LLM requests", f"{state.retry_rounds} / {state.llm_calls}"),
+        ("LLM answers from cache", state.llm_cache_hits if state.used_cache else "off"),
         ("Files needing manual fix", len(state.manual_fix_needed)),
         ("Run time", f"{state.duration_seconds:.1f}s"),
     ]

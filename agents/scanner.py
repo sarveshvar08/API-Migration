@@ -187,8 +187,10 @@ def scan_repo(repo: Path, rules: list[Rule], library: str) -> tuple[list[CallSit
         try:
             source = path.read_bytes().decode("utf-8-sig")
             sites.extend(scan_source(source, name, rules, library))
-        except (SyntaxError, UnicodeDecodeError, ValueError) as exc:
-            skipped.append(f"{name}: {type(exc).__name__}")
+        except SyntaxError as exc:
+            skipped.append(f"{name}: syntax error at line {exc.lineno} ({exc.msg}), file not scanned")
+        except (UnicodeDecodeError, ValueError) as exc:
+            skipped.append(f"{name}: {type(exc).__name__}, file not scanned")
     return sites, skipped
 
 

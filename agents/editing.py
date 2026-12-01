@@ -30,7 +30,10 @@ def check_edit(before: str, after: str) -> str | None:
     """Return why an edit must be rejected, or None if it is acceptable."""
     try:
         ast.parse(after)
-    except (SyntaxError, ValueError) as exc:
+    except SyntaxError as exc:
+        return (f"syntax error in the patched code (line {exc.lineno}: {exc.msg}); "
+                "the patch was not applied and the original code was kept")
+    except ValueError as exc:
         return f"file would not parse: {exc}"
     if _comments(before) - _comments(after):
         return "edit would remove a comment"

@@ -18,6 +18,7 @@ def main() -> int:
 
     from agents.orchestrator import Migration, PipelineError
     from agents.reporter import summary_table
+    from core import llm
     from core.llm import LLMError
     from core.state import MigrationState
 
@@ -28,16 +29,39 @@ def main() -> int:
     parser.add_argument("--rules", type=Path, help="use hand-written rules instead of the LLM")
     parser.add_argument("--old-python", type=Path, default=OLD_PYTHON)
     parser.add_argument("--new-python", type=Path, default=NEW_PYTHON)
-    parser.add_argument("--timeout", type=int, default=120)
+    parser.add_argument("--timeout", type=int, default=120, help="seconds per pytest run")
+    parser.add_argument("--use-cache", action="store_true",
+                        help="reuse LLM answers saved in outputs/.cache (and save new ones), "
+                             "so a demo can rerun without network")
     args = parser.parse_args()
+
+    cache_dir = ROOT / "outputs" / ".cache"
+    has_cache = args.use_cache and any(cache_dir.glob("*.json"))
+    if not llm.has_api_key():
+        if args.rules or has_cache:
+            print("WARNING: no LLM API key in .env. "
+                  + ("Only cached LLM answers can be used." if has_cache else
+                     "Complex rules that need the LLM will not be patched."))
+        else:
+            print(f"STOPPED: Missing API key. {llm.missing_key_message()}")
+            print("  or: python run.py --rules examples/pandas_rules_manual.json")
+            return 2
+    if args.use_cache:
+        llm.enable_cache(cache_dir)
 
     repo = args.repo.resolve()
     state = MigrationState(
         repo_path=str(repo),
         changelog_path=str((args.changelog or repo / "CHANGELOG_pandas2.md").resolve()),
+        used_cache=args.use_cache,
     )
     print("API Migration Agent")
     print(f"repo: {repo}")
+    if args.use_cache:
+        print(f"Using cached LLM responses: {cache_dir} ({len(list(cache_dir.glob('*.json')))} saved)")
+    if not repo.is_dir():
+        print(f"\nSTOPPED: Repo not found: {repo}")
+        return 1
     try:
         Migration(
             state,
@@ -50,8 +74,9 @@ def main() -> int:
         ).run()
     except LLMError as exc:
         print(f"\nSTOPPED: {exc}")
-        print("\nAdd a key to .env, or run without the LLM:")
+        print("\nCheck the keys in .env, or run without the changelog LLM call:")
         print("  python run.py --rules examples/pandas_rules_manual.json")
+        print("or rerun saved answers: python run.py --use-cache")
         return 2
     except (PipelineError, OSError, ValueError) as exc:
         print(f"\nSTOPPED: {exc}")
