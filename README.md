@@ -2,6 +2,8 @@
 
 Hackathon theme: AI for Creators. Problem Statement 3: API Migration Agent.
 
+**Team:** Abhinav R (Team Leader), Sharan Karthick V, Sarveshvar S
+
 **Status:** Phase 5. The Changelog Analyst, Repo Scanner, Patcher, Test Runner,
 Fixer, Reporter and Orchestrator are built, and the Streamlit UI (`ui/app.py`)
 runs them live. Each run writes `outputs/report.md`, `outputs/report.html` and
