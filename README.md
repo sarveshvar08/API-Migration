@@ -95,6 +95,10 @@ Opens at http://localhost:8501. **Run migration** starts `run.py` and the page
 shows, live: metric cards (tests before → after, rules, call sites patched,
 run time, LLM requests), the agent pipeline step by step, and tabs for Rules,
 Call sites, a coloured Diff, per-test before/after results and the Report.
+The **Input: repo and changelog** panel takes the path of any repo and
+changelog to migrate (default: the demo). Paths are checked before a run, and
+**Reset to the demo** puts the defaults back. A custom repo must use pandas,
+and its tests must pass on pandas 1.5.3; the repo itself is never edited.
 Two switches make the demo safe: **Offline rules** (hand-written rules) and
 **Use cached LLM responses** (a banner says so whenever it is on). If a run
 fails, the last good results stay on screen.

@@ -24,6 +24,7 @@ Team: Abhinav R (Team Leader), Sharan Karthick V, Sarveshvar S
 | 1 Dec, 11:00 | 7. Submission | Claude Code (Opus 5.5): README, this log, presentation deck (14 slides) | Every number in the README and deck comes from real runs (`outputs/migration_state.json`, run logs). Checked `.env` and virtual environments are not in git before pushing. |
 
 | 1 Dec, 10:55 | Snowflake viewer | Claude Code: read-only viewer (`snowflake/`) that bundles a finished run into one pasteable Streamlit file. Claude in Chrome: deployed it to Snowsight as `MIGRATION_DEMO.PUBLIC.API_MIGRATION_AGENT_V2` | Viewer tested locally with Streamlit's AppTest (no errors). Before pasting, the bundled data was searched for local paths and API-key patterns: none found. The team signed in to Snowflake themselves and approved the app name, location, compute pool and warehouse; nothing new was created. On the deployed app: 4/10 → 10/10, 5 rules, 5/5 call sites, all 5 tabs load, no errors. |
+| 1 Dec, 11:35 | Custom input | Claude Code (Opus 5.5): repo and changelog input boxes in the UI with path checks and a "Reset to the demo" button; a sample custom repo (`custom_test`, kept outside this repo) | The agent was run on the unseen custom repo (4 different removed pandas APIs): 0/4 → 4/4 tests, 4/4 call sites, from the command line and from the UI button. Tested with Streamlit's AppTest: default paths, a missing folder (error shown, Run disabled), a custom run, Reset to the demo. No exceptions. |
 
 ## Notes
 

@@ -37,6 +37,8 @@ CONSOLE = OUT / "ui_console.log"
 BIN = "Scripts/python.exe" if sys.platform == "win32" else "bin/python"
 PYTHON = ROOT / ".venv" / BIN
 MANUAL_RULES = ROOT / "examples" / "pandas_rules_manual.json"
+DEMO_REPO = ROOT / "demo_repo"
+DEMO_CHANGELOG = DEMO_REPO / "CHANGELOG_pandas2.md"
 
 st.set_page_config(page_title="API Migration Agent", page_icon="🔧", layout="wide")
 
@@ -62,12 +64,37 @@ def is_running() -> bool:
     return False
 
 
-def start_run(offline_rules: bool, use_cache: bool = False) -> None:
+def check_input(repo_text: str, changelog_text: str) -> tuple[Path | None, Path | None, list[str]]:
+    """Resolve the two input paths; return them with a list of problems (empty = OK)."""
+    problems: list[str] = []
+    repo = Path(repo_text.strip().strip('"')).expanduser() if repo_text.strip() else None
+    changelog = Path(changelog_text.strip().strip('"')).expanduser() if changelog_text.strip() else None
+    if repo is None:
+        problems.append("Enter the path of the repo to migrate.")
+    elif not repo.is_dir():
+        problems.append(f"Repo folder not found: `{repo}`")
+    else:
+        repo = repo.resolve()
+        if repo == ROOT or repo in ROOT.parents or OUT.resolve() in [repo, *repo.parents]:
+            problems.append("Pick a repo outside the agent's own folder and outputs/.")
+        elif not any(p.suffix == ".py" for p in repo.rglob("*.py")):
+            problems.append(f"No Python files in `{repo}`.")
+    if changelog is None:
+        problems.append("Enter the path of the changelog file.")
+    elif not changelog.is_file():
+        problems.append(f"Changelog file not found: `{changelog}`")
+    else:
+        changelog = changelog.resolve()
+    return repo, changelog, problems
+
+
+def start_run(offline_rules: bool, use_cache: bool = False, repo: Path = DEMO_REPO,
+              changelog: Path = DEMO_CHANGELOG) -> None:
     r = runner()
     if is_running():
         return
     OUT.mkdir(exist_ok=True)
-    args = [str(PYTHON), str(ROOT / "run.py")]
+    args = [str(PYTHON), str(ROOT / "run.py"), "--repo", str(repo), "--changelog", str(changelog)]
     if offline_rules:
         args += ["--rules", str(MANUAL_RULES)]
     if use_cache:
@@ -75,10 +102,11 @@ def start_run(offline_rules: bool, use_cache: bool = False) -> None:
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
     console = CONSOLE.open("w", encoding="utf-8")
     flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
-    # run.py builds a fresh work copy of demo_repo on every run; demo_repo itself is never edited.
+    # run.py builds a fresh work copy of the repo on every run; the repo itself is never edited.
     r.update(proc=subprocess.Popen(args, cwd=ROOT, stdout=console, stderr=subprocess.STDOUT, env=env,
                                    creationflags=flags),
-             started=time.time(), code=None, finished=None, offline=offline_rules, cache=use_cache)
+             started=time.time(), code=None, finished=None, offline=offline_rules, cache=use_cache,
+             repo=str(repo))
 
 
 # =============================================================================
@@ -153,7 +181,7 @@ STAGES = [  # (key, agent shown, title)
     ("before", "Test Runner", "Tests on new pandas, before patching"),
     ("analyst", "Changelog Analyst", "Read the changelog, extract rules"),
     ("scanner", "Repo Scanner", "Find call sites with ast"),
-    ("patcher", "Patcher", "Patch a fresh copy of demo_repo"),
+    ("patcher", "Patcher", "Patch a fresh copy of the repo"),
     ("after", "Test Runner", "Tests after patching"),
     ("fixer", "Fixer", "Fix loop for failing tests (max 3 tries)"),
     ("reporter", "Reporter", "Write diff and reports"),
@@ -418,10 +446,35 @@ running = is_running()
 r = runner()
 
 left_h, right_h = st.columns([3, 1])
+if "repo_in" not in st.session_state:
+    st.session_state.repo_in = str(DEMO_REPO)
+    st.session_state.changelog_in = str(DEMO_CHANGELOG)
+
+
+def use_demo() -> None:
+    st.session_state.repo_in = str(DEMO_REPO)
+    st.session_state.changelog_in = str(DEMO_CHANGELOG)
+
+
 with left_h:
     st.title("🔧 API Migration Agent")
-    st.markdown(f"**Migration:** pandas {old_pandas_version()} → 2.2.3 on `demo_repo` · "
+    with st.expander("📂 Input: repo and changelog", expanded=False):
+        st.text_input("Repo to migrate (folder with Python code and pytest tests)", key="repo_in",
+                      disabled=running, placeholder=r"C:\path\to\your_repo")
+        st.text_input("Changelog (Markdown or text file describing the breaking changes)",
+                      key="changelog_in", disabled=running, placeholder=r"C:\path\to\CHANGELOG.md")
+        st.button("Reset to the demo", on_click=use_demo, disabled=running)
+        st.caption(f"Tests run on pandas {old_pandas_version()} (before) and 2.2.3 (after), so the repo must "
+                   "use pandas and its tests must pass on the old version. The repo itself is never "
+                   "edited: each run patches a fresh copy.")
+    repo_path, changelog_path, input_problems = check_input(st.session_state.repo_in,
+                                                            st.session_state.changelog_in)
+    is_demo = repo_path == DEMO_REPO.resolve()
+    target = "`demo_repo`" if is_demo else f"`{repo_path.name if repo_path else '?'}` (custom)"
+    st.markdown(f"**Migration:** pandas {old_pandas_version()} → 2.2.3 on {target} · "
                 "reads the changelog, patches removed APIs with `ast`, runs pytest, fixes failures, reports.")
+    for problem in input_problems:
+        st.error(problem)
 with right_h:
     st.write("")
     offline = st.toggle("Offline rules (no changelog LLM call)", value=False, disabled=running,
@@ -432,9 +485,11 @@ with right_h:
                             help=f"Reuses LLM answers saved in outputs/.cache ({cached} saved) and saves "
                                  "new ones, so the demo can rerun without network.")
     if st.button("⏳ Running…" if running else "▶ Run migration", type="primary", width="stretch",
-                 disabled=running, key="run_btn"):
-        start_run(offline, use_cache)
+                 disabled=running or bool(input_problems), key="run_btn"):
+        start_run(offline, use_cache, repo_path, changelog_path)
         st.rerun()
+    if offline and not is_demo:
+        st.caption("⚠️ Offline rules are the demo's pandas rules, not read from your changelog.")
 
 if use_cache and not running:
     st.warning(f"🗄️ **Using cached LLM responses** from `outputs/.cache` ({cached} saved). "
@@ -456,7 +511,8 @@ def live_area() -> None:
 
     if now_running:
         elapsed = time.time() - rr["started"]
-        st.info(f"⏳ Migration running… {elapsed:.0f} s · fresh copy of demo_repo · "
+        st.info(f"⏳ Migration running… {elapsed:.0f} s · fresh copy of "
+                f"`{Path(rr.get('repo') or DEMO_REPO).name}` · "
                 f"{'offline rules' if rr['offline'] else 'LLM reads the changelog'}")
         if rr.get("cache"):
             st.warning("🗄️ **Using cached LLM responses** (outputs/.cache) for this run.")
