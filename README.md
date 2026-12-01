@@ -34,7 +34,7 @@ flowchart LR
     F -- repaired file --> T
     T -- all pass, or 3 attempts used --> RP[Reporter]
     RP --> OUT[migration.diff<br/>report.md / report.html]
-    O{{Orchestrator}} -. runs every step,<br/>logs to run_log.jsonl .-> T
+    O{{Orchestrator}} -.->|runs and logs every step| T
 ```
 
 The loop is **patch → test → fix → test**: at most 3 Fixer attempts per file, an
