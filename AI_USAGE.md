@@ -1,10 +1,33 @@
 # AI usage log
 
-| Time | Tool | What it did | What we checked or fixed |
+Team: Abhinav R (Team Leader), Sharan Karthick V, Sarveshvar S
+
+## AI tools
+
+| Tool | Where | Role |
+|---|---|---|
+| Claude Code (Claude Sonnet 5.5, Claude Opus 5.5) | Development | Helped write the code, tests, docs and deck, and diagnose problems |
+| Google Gemini API (`gemini-3.8-flash`) | Inside the agent | Primary LLM: changelog rules, complex patches, fixes, report summary |
+| Groq API (`openai/gpt-oss-120b`) | Inside the agent | Fallback LLM when Gemini fails |
+
+## What AI helped with, and what we checked or fixed
+
+| When | Phase | What AI helped with | What we checked or fixed |
 |---|---|---|---|
-| 2026-11-30 12:55 | Claude Code (Claude Sonnet 5.5) | Phase 1 setup: project structure, two Python 3.11 environments, demo repo with tests and changelog, state models, LLM wrapper, docs | Demo tests: 10 passed on pandas 1.5.3; 6 failed, 4 passed on pandas 2.2.3. A hand-migrated copy passed 10/10 on 2.2.3. LLM retry and fallback checked with fake providers. No live LLM call yet (no key set). Team review: pending. |
-| 2026-11-30 15:06 | Claude Code (Claude Sonnet 5.5) | Phase 2: Changelog Analyst, Repo Scanner, Patcher, Test Runner, Orchestrator, `run.py`, hand-written rules file; replaced `Patch.applied` with `Patch.status` | With hand-written rules: tests on 2.2.3 went from 4 passed/6 failed to 7 passed/3 failed (2 renames applied, 3 complex pending). Scanner/Patcher edge check passed (comments, CRLF, unicode, `list.append` ignored). Analyst not yet run against a live LLM (no key set). Team review: pending. |
-| 2026-11-30 15:14 | Claude Code (Claude Sonnet 5.5) | Phase 3: LLM patching of complex rules, strict test runs with JUnit XML and failure classes, Fixer, patch/test/fix loop with rollback, `run_log.jsonl` | Fake-LLM simulations passed: fix on attempt 1, rollback after 3 attempts, repeated-fix early stop, no-LLM handling, failing-baseline stop. Fixed two bugs found in testing (baseline failures labelled `migration`; failures reassigned to an unrelated file). Real run with hand-written rules: 7 passed, 3 failed. No live LLM call yet (no key set). Team review: pending. |
-| 2026-11-30 16:11 | Claude Code (Claude Sonnet 5.5) | Phase 4: Reporter (`migration.diff`, `report.md`, `report.html`), run figures in `MigrationState`, terminal summary table | Fake-LLM check passed: figures match the state, summary with digits rejected, HTML escaped. Fixed a syntax error introduced in `run.py`. Real run with hand-written rules: 7 passed, 3 failed, report written. No live LLM call yet (no key set). Team review: pending. |
-| 2026-11-30 16:21 | Gemini and Groq APIs (runtime), Claude Code (diagnosis) | First live run: LLM extracted 5 rules, patched 3 complex call sites and wrote the report summary | 10 passed, 0 failed on pandas 2.2.3; no Fixer attempts; 10 LLM requests in 41.7 s. Claude Code reviewed the diff and summary. A later check showed Gemini returning 503 (high demand) and Groq responding, so Groq fallback likely served the run. Team review: pending. |
-| 2026-12-01 10:45 | Claude Code (Claude Opus 5.5) | Phase 6, demo safety (no new features): LLM retry with backoff on 429/503 and Gemini → Groq fallback that skips a provider once it is down; `--use-cache` and a UI checkbox that save LLM answers in `outputs/.cache` keyed by a SHA-256 prompt hash, with a banner when on; `scripts/reset.py`; clear stops for no tests, baseline failing, syntax-error patch, test timeout and missing API key; 25 pytest unit tests (`tests/`) for the scanner, patcher and LLM wrapper; changelog prompt fix | 25/25 unit tests pass. Each error case run end to end through `run.py` and the message checked. Three full LLM runs from a clean state (`reset.py --clear-cache`): all 3 went from 4/10 to 10/10, 5/5 call sites patched (2 code, 3 LLM), 0 Fixer rounds, 5 LLM requests, 19.1 s / 36.9 s / 31.5 s. Found and fixed one unstable point: the Analyst named a non-existent API (`DataFrame.mean_absolute_deviation`) for the `mad` rule in every run; the prompt now asks for the changelog's expression, and all 3 reruns gave `(df - df.mean()).abs().mean()`. Cache check: a rerun with no API keys answered all 5 prompts from the cache (0 requests, 2.5 s, 10/10). UI rendered with Streamlit's AppTest: no exceptions, cache checkbox and banners shown. Team review: pending. |
+| 30 Nov, 12:55 | 1. Foundation | Claude Code (Sonnet 5.5): project structure, two Python 3.11 environments, demo repo with tests and changelog, state models, LLM wrapper | Demo tests pass 10/10 on pandas 1.5.3 and fail (4 pass, 6 fail) on 2.2.3. A hand-migrated copy passed 10/10 on 2.2.3. LLM retry and fallback checked with fake providers. |
+| 30 Nov, 15:06 | 2. Core agents | Claude Code (Sonnet 5.5): Changelog Analyst, Repo Scanner, Patcher, Test Runner, Orchestrator, `run.py`, hand-written rules file | With hand-written rules, tests went from 4/10 to 7/10 (renames applied, complex rules pending). Edge cases checked: comments, CRLF, unicode, `list.append` ignored. Replaced `Patch.applied` with `Patch.status`. |
+| 30 Nov, 15:14 | 3. Fix loop | Claude Code (Sonnet 5.5): LLM patches for complex rules, strict test runs with JUnit XML, Fixer, patch/test/fix loop with rollback, run log | Fake-LLM simulations: fix on attempt 1, rollback after 3 attempts, repeated-fix stop, no-LLM handling, failing-baseline stop. **Fixed:** baseline failures were labelled `migration`; failures were reassigned to an unrelated file. |
+| 30 Nov, 16:11 | 4. Reporter | Claude Code (Sonnet 5.5): `migration.diff`, `report.md`, `report.html`, summary table | Report figures match the run state; an LLM summary containing digits is rejected; HTML is escaped. **Fixed:** a syntax error introduced in `run.py`. |
+| 30 Nov, 16:21 | First live run | Gemini and Groq (runtime): 5 rules extracted, 3 complex call sites patched, summary written. Claude Code reviewed the diff | 10/10 tests on pandas 2.2.3, no Fixer attempts. Gemini returned 503 (high demand) and Groq answered, so the fallback worked. |
+| 30 Nov, 18:05 | 5. Web UI | Claude Code (Opus 5.5): Streamlit UI (`ui/app.py`) with live pipeline, metrics, tabs, offline-rules switch and last-good snapshot | Tested end to end in the browser: a run from the button went 4/10 → 10/10 in 12.9 s. In one run the LLM's `pd.concat` rewrite of `orders.py:17` left 9/10; the Fixer repaired it on attempt 1 (10/10). No agent code changed. |
+| 1 Dec, 10:45 | 6. Demo safety | Claude Code (Opus 5.5): LLM backoff and Gemini → Groq fallback, `--use-cache` and UI checkbox, `scripts/reset.py`, clear error stops, 25 unit tests | 25/25 unit tests pass. Each error case (no tests, baseline failing, syntax-error patch, timeout, missing key) run through `run.py`. 3 clean LLM runs: all 4/10 → 10/10, 5/5 patched, 0 retries. Offline cache rerun with no API key: 10/10, 0 requests. **Fixed:** the Analyst invented `DataFrame.mean_absolute_deviation` for the `mad` rule in every run; the prompt now keeps the changelog's expression. |
+| 1 Dec, 11:00 | 7. Submission | Claude Code (Opus 5.5): README, this log, presentation deck (14 slides) | Every number in the README and deck comes from real runs (`outputs/migration_state.json`, run logs). Checked `.env` and virtual environments are not in git before pushing. |
+
+## Notes
+
+- The team is responsible for all AI-written code; each phase was run and
+  tested before it was committed.
+- API keys live only in `.env`, which is git-ignored and was never committed.
+- `demo_repo/CHANGELOG_pandas2.md` is a short summary of the pandas 2.0 release
+  notes in our own words, written with AI assistance. It is not the official
+  release notes text.

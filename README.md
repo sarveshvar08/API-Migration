@@ -1,130 +1,213 @@
 # API Migration Agent
 
-Hackathon theme: AI for Creators. Problem Statement 3: API Migration Agent.
+NextGen AI Hackathon · Theme: AI for Creators · Problem Statement 3: API Migration Agent
 
 **Team:** Abhinav R (Team Leader), Sharan Karthick V, Sarveshvar S
 
-**Status:** Phase 6. The Changelog Analyst, Repo Scanner, Patcher, Test Runner,
-Fixer, Reporter and Orchestrator are built, and the Streamlit UI (`ui/app.py`)
-runs them live. Phase 6 made it safe for a live demo: LLM retry with backoff
-and Gemini → Groq fallback, an LLM answer cache, a reset script, clear error
-messages and unit tests. Each run writes `outputs/report.md`,
-`outputs/report.html` and `outputs/migration.diff`.
+An agent that reads a library's changelog, finds the code in a Python repo that
+uses removed or changed APIs, patches it, and uses the repo's own test suite to
+prove the patch works. It is library-agnostic; the demo migrates a small
+package from **pandas 1.5.3 to pandas 2.2.3**.
 
-The loop is patch, test, fix, test: at most 3 attempts per file, an early stop on
-a repeated fix, and per-file rollback. Every step is logged to
-`outputs/run_log.jsonl`. LLM-written code is executed by the tests, so run the
-agent only on repositories and changelogs you trust.
+## Problem
 
-## Run
+When a library ships breaking API changes, developers fix their code by hand:
+they read the changelog, search the codebase for every affected call, rewrite
+each one, then re-run the tests and repeat until they pass. It is slow, and a
+single missed call becomes a bug in production.
+
+## Solution
+
+Six agents and an orchestrator. Plain code does everything it can (finding call
+sites with `ast`, simple renames, running tests); the LLM is used only where
+understanding is needed, and every LLM answer is checked: rules against a
+schema, patches by the test suite.
+
+```mermaid
+flowchart LR
+    CL[CHANGELOG.md] --> A[Changelog Analyst]
+    A -- rules --> S[Repo Scanner]
+    R[repo/] --> S
+    S -- call sites --> P[Patcher]
+    P -- patched copy --> T[Test Runner]
+    T -- tests fail --> F[Fixer]
+    F -- repaired file --> T
+    T -- all pass, or 3 attempts used --> RP[Reporter]
+    RP --> OUT[migration.diff<br/>report.md / report.html]
+    O{{Orchestrator}} -. runs every step,<br/>logs to run_log.jsonl .-> T
+```
+
+The loop is **patch → test → fix → test**: at most 3 Fixer attempts per file, an
+early stop if the same fix comes back twice, and a per-file rollback, so a file
+that can't be fixed is restored and flagged for a human. The original repo is
+never modified; every run patches a fresh copy.
+
+## Agents
+
+| Agent | Job | Uses LLM |
+|---|---|---|
+| Orchestrator | Runs the agents in order, owns the retry loop (max 3), logs every step to `outputs/run_log.jsonl` | No |
+| Changelog Analyst | Turns changelog text into structured rules (`rename` or `complex`), validated with pydantic | Yes |
+| Repo Scanner | Finds the exact position of every affected call with `ast`; ignores look-alikes such as `list.append` | No |
+| Patcher | Replaces exact text spans: renames by plain code, complex rewrites by the LLM; keeps comments and formatting | Yes (complex rules only) |
+| Test Runner | Runs pytest on the old and new library versions, reads per-test results from JUnit XML | No |
+| Fixer | Reads the traceback of a failing test and repairs the patched lines, at most 3 attempts per file | Yes |
+| Reporter | Writes the diff and a Markdown/HTML report; every number comes from the run state, the LLM writes only a 3-line summary | Yes (summary only) |
+
+## How to run
+
+### Setup (Windows, Python 3.11, [uv](https://docs.astral.sh/uv/))
 
 ```powershell
-python run.py                                              # needs a key in .env
-python run.py --rules examples/pandas_rules_manual.json    # hand-written rules, no LLM
-python run.py --use-cache                                  # reuse saved LLM answers (offline rerun)
+uv venv .venv-old --python 3.11 --seed
+uv pip install --python .venv-old\Scripts\python.exe -r requirements-old.txt   # pandas 1.5.3
+uv venv .venv --python 3.11 --seed
+uv pip install --python .venv\Scripts\python.exe -r requirements.txt           # pandas 2.2.3 + agent
+Copy-Item .env.example .env   # then add GEMINI_API_KEY and/or GROQ_API_KEY
+```
+
+| venv | pandas | purpose |
+|---|---|---|
+| `.venv-old` | 1.5.3 | proves the demo repo works before migration (baseline) |
+| `.venv` | 2.2.3 | runs the agent; the demo repo fails here until migrated |
+
+### Command line
+
+```powershell
+python run.py                                              # full run, LLM reads the changelog
+python run.py --rules examples/pandas_rules_manual.json    # hand-written rules, no changelog LLM call
+python run.py --use-cache                                  # reuse saved LLM answers (works offline)
 python scripts/reset.py                                    # clean state for a fresh demo
 ```
 
-Results are written to `outputs/`. The original repo is never modified.
+`run.py` prints each step, then a summary table. Results go to `outputs/`:
+`migration.diff`, `report.md`, `report.html`, `migration_state.json`,
+`run_log.jsonl`, `rules.json`, `call_sites.json`, `junit/` and the patched copy
+in `work_repo/`.
 
-## Demo safety (Phase 6)
-
-- **LLM retries:** rate limits and overloads (429, 503) are retried with backoff
-  (1 s, then 3 s). If Gemini still fails, the call falls back to Groq, and Gemini
-  is skipped for the rest of that run.
-- **Answer cache:** `--use-cache` (or the **Use cached LLM responses** box in
-  the UI) saves each valid LLM answer in `outputs/.cache`, keyed by a SHA-256
-  hash of the prompt. A rerun with the cache filled needs no network and no
-  API key. The terminal, the report and the UI all say when the cache is on.
-- **Reset:** `python scripts/reset.py` deletes everything the agent generated
-  and checks that `demo_repo` still matches git. It keeps the cache unless you
-  add `--clear-cache`. It never touches `.env` or the virtual environments.
-- **Clear stops:** no tests found, tests failing on the old version (baseline),
-  a patch with a syntax error (rejected, original code kept), a pytest timeout
-  (`--timeout SECONDS`) and a missing API key each end with a message that
-  says what to do.
-- **Unit tests:** `.venv\Scripts\python -m pytest` runs 25 tests for the
-  scanner (alias imports, decoys, exact spans), the patcher (comments survive,
-  exact span replacement, syntax errors rejected, CRLF kept) and the LLM
-  wrapper (backoff, fallback, cache), with no network needed.
-
-**Scanner limit:** there is no type inference, so method rules are matched by
-name in files that import the library.
-
-## UI
+### Web UI
 
 ```powershell
 .venv\Scripts\streamlit run ui/app.py
 ```
 
-Opens at http://localhost:8501. **Run migration** starts `run.py` in a
-subprocess with the `.venv` Python (each run patches a fresh copy of
-`demo_repo`). The page shows:
+Opens at http://localhost:8501. **Run migration** starts `run.py` and the page
+shows, live: metric cards (tests before → after, rules, call sites patched,
+run time, LLM requests), the agent pipeline step by step, and tabs for Rules,
+Call sites, a coloured Diff, per-test before/after results and the Report.
+Two switches make the demo safe: **Offline rules** (hand-written rules) and
+**Use cached LLM responses** (a banner says so whenever it is on). If a run
+fails, the last good results stay on screen.
 
-- metric cards: tests before → after, rules (rename / complex), call sites
-  patched (code / LLM / Fixer), run time, LLM requests
-- the agent pipeline, live, read from `outputs/run_log.jsonl` once a second
-- tabs: Rules, Call sites, Diff, Tests (per-test before/after from `outputs/junit/`), Report
+### Unit tests
 
-The UI changes no agent logic; it only starts `run.py` and reads `outputs/`.
-After each completed run it keeps a copy in `outputs/_last_good/`, so if a run
-fails (for example the LLM is down) the last good results stay on screen. The
-**Offline rules** switch runs with `examples/pandas_rules_manual.json` instead
-of asking the LLM to read the changelog.
+```powershell
+.venv\Scripts\python -m pytest
+```
 
-## Problem
+25 tests for the scanner, patcher and LLM wrapper; no network needed.
 
-When a library ships breaking changes, developers read the changelog, search the
-codebase, rewrite each call and re-run tests by hand. It is slow, and calls are
-easy to miss.
+## Demo results
 
-## Solution
+Last run: 1 December 2026, `python run.py` with the live LLM, from a clean state.
 
-A multi-agent system that reads a changelog, finds affected code, patches it and
-uses the test suite as the verification gate.
-
-| Component | Job |
+| Measure | Result |
 |---|---|
-| Orchestrator | Runs the agents in order and manages the retry loop |
-| Changelog Analyst | Turns changelog text into structured rules |
-| Repo Scanner | Finds affected call sites with `ast` |
-| Patcher | Applies renames with plain code, uses the LLM for complex changes |
-| Test Runner | Runs pytest and collects results |
-| Fixer | Repairs failing files, at most 3 attempts, rolls back per file |
-| Reporter | Summarises changes, results and items needing a human |
+| Rules found by the Changelog Analyst | 5 (2 rename, 3 complex) |
+| Call sites found | 5 of 5 expected, 0 false positives (`list.append`, `dict.items` decoys ignored) |
+| Call sites patched | 5/5: 2 by plain code, 3 by the LLM |
+| Tests on pandas 1.5.3 (baseline) | 10 passed, 0 failed |
+| Tests on pandas 2.2.3, before | 4 passed, 6 failed |
+| Tests on pandas 2.2.3, after | **10 passed, 0 failed** |
+| Fixer retry rounds | 0 (every patch passed first time) |
+| LLM requests | 5 |
+| Run time | 8.6 s |
 
-The agent is meant to be generic. The demo case is pandas 1.5.3 to 2.2.3.
+| Rule | Old API | New API | Type |
+|---|---|---|---|
+| R1 | `DataFrame.append` | `pandas.concat` | complex |
+| R2 | `DataFrame.iteritems` | `DataFrame.items` | rename |
+| R3 | `Index.is_monotonic` | `Index.is_monotonic_increasing` | rename |
+| R4 | `pandas.Int64Index` | `pandas.Index` | complex |
+| R5 | `DataFrame.mad` | `(df - df.mean()).abs().mean()` | complex |
 
-## Setup (Windows, Python 3.11)
+**Stability:** three more full LLM runs from a clean state gave the same
+result each time (4/10 → 10/10, 5/5 patched, 0 retries; 19.1 s, 36.9 s and
+31.5 s). With the answer cache filled, a rerun with no API key and no network
+also reached 10/10 in 2.5 s with 0 LLM requests.
 
-```powershell
-uv venv .venv-old --python 3.11 --seed
-uv pip install --python .venv-old\Scripts\python.exe -r requirements-old.txt
-uv venv .venv --python 3.11 --seed
-uv pip install --python .venv\Scripts\python.exe -r requirements.txt
-Copy-Item .env.example .env   # then add your own keys
-```
+**The Fixer in action:** in an earlier run from the UI (30 November), the LLM's
+first rewrite of `orders.py:17` (`DataFrame.append` → `pd.concat`) left one test
+failing (9/10). The Fixer repaired it on attempt 1 of 3, and the tests went to
+10/10.
 
-## Show the problem
+## Demo safety
 
-```powershell
-.venv-old\Scripts\python.exe -m pytest demo_repo   # passes
-.venv\Scripts\python.exe -m pytest demo_repo       # fails
-```
+- **LLM retries:** rate limits and overloads (429, 503) are retried with backoff
+  (1 s, then 3 s). If Gemini still fails, the call falls back to Groq, and Gemini
+  is skipped for the rest of that run.
+- **Answer cache:** `--use-cache` saves each valid LLM answer in `outputs/.cache`,
+  keyed by a SHA-256 hash of the prompt, so a demo can rerun without network.
+- **Reset:** `python scripts/reset.py` deletes everything the agent generated and
+  checks that `demo_repo` still matches git. Add `--clear-cache` to drop the cache.
+- **Clear stops:** no tests found, tests already failing on the old version, a
+  patch with a syntax error (rejected, original code kept), a pytest timeout
+  (`--timeout SECONDS`) and a missing API key each end with a message that says
+  what to do.
+
+LLM-written code is executed by the tests, so run the agent only on
+repositories and changelogs you trust.
 
 ## AI tools used
 
-- Claude Code (Claude Sonnet 5.5; Claude Opus 5.5 for Phase 6): development assistance, logged in [AI_USAGE.md](AI_USAGE.md)
-- Google Gemini API (`gemini-3.8-flash`): primary LLM at runtime
-- Groq API (`openai/gpt-oss-120b`): fallback LLM at runtime
+- **Claude Code** (Claude Sonnet 5.5 and Claude Opus 5.5): helped build the
+  project. Every use, and what we checked, is logged in [AI_USAGE.md](AI_USAGE.md).
+- **Google Gemini API** (`gemini-3.8-flash`): the primary LLM inside the agent
+  (Changelog Analyst, Patcher, Fixer, Reporter summary).
+- **Groq API** (`openai/gpt-oss-120b`): the fallback LLM inside the agent.
 
-## APIs, libraries and datasets
+## Libraries, APIs and data sources
 
+- **Libraries:** pandas, pytest, `ast` (Python standard library), pydantic,
+  streamlit, google-genai, groq, python-dotenv
 - **APIs:** Google Gemini API, Groq API
-- **Libraries:** pandas, numpy, pytest, pydantic, google-genai, groq,
-  python-dotenv; Python standard library (`ast`)
+- **Data sources:** the pandas 2.0 release notes ("What's new in 2.0.0",
+  https://pandas.pydata.org/docs/whatsnew/v2.0.0.html), which list the removed
+  APIs used in the demo. `demo_repo/CHANGELOG_pandas2.md` is a short summary of
+  those changes in our own words, and `demo_repo/` itself (a small sales-report
+  package and its tests) was written for this hackathon with AI assistance.
+  No external datasets.
 - **Tools:** uv, Git
-- **Datasets:** no external datasets. `demo_repo/`, its test data and
-  `CHANGELOG_pandas2.md` were written for this hackathon with AI assistance.
-  The changelog is a short summary in our own words, not the official pandas
-  release notes.
+
+## Known limits and next steps
+
+**Limits**
+
+- Dynamic access such as `getattr(df, name)` or `eval` is not detected.
+- No type inference: method rules are matched by name, only in files that
+  import the library, so an unrelated object with the same method name could be
+  flagged.
+- Python only, and the repo needs a pytest suite: the tests are the proof.
+- LLM-written patches run inside the test suite, so the agent should only be
+  used on trusted code.
+
+**Next steps**
+
+- Type inference to cut false matches.
+- More library upgrades beyond pandas (the agent is already library-agnostic).
+- Open a pull request with the patch, and run as a CI job when a dependency
+  is bumped.
+
+## Project layout
+
+```
+agents/        the six agents and the orchestrator
+core/llm.py    LLM wrapper: Gemini, Groq fallback, retries, answer cache
+core/state.py  pydantic models shared by all agents
+demo_repo/     sales_report package, its tests and CHANGELOG_pandas2.md
+examples/      hand-written rules for the offline mode
+scripts/       reset.py
+tests/         unit tests for the agent
+ui/app.py      Streamlit UI
+run.py         command-line entry point
+```
