@@ -102,7 +102,9 @@ fails, the last good results stay on screen.
 ### Snowflake viewer
 
 A read-only viewer of the last completed run is deployed as a Streamlit in
-Snowflake app (`MIGRATION_DEMO.PUBLIC.API_MIGRATION_AGENT_V2`). It shows the
+Snowflake app (`MIGRATION_DEMO.PUBLIC.API_MIGRATION_AGENT_V2`):
+**[open the Snowflake viewer](https://app.snowflake.com/ap-southeast-7.aws/oe37535/#/streamlit-apps/MIGRATION_DEMO.PUBLIC.API_MIGRATION_AGENT_V2)**
+(needs a Snowflake login with access to the app). It shows the
 same metrics and tabs as the local UI. The full agent cannot run inside
 Snowflake (it needs two local Python environments, pytest and outside LLM
 APIs), so the viewer shows a recorded run:
